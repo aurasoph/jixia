@@ -65,10 +65,10 @@ def expandBinderModifier (type : Syntax) (optBinderModifier : Syntax) : TermElab
   else
     let modifier := optBinderModifier[0]
     let kind     := modifier.getKind
-    if kind == `binderDefault then
+    if kind == ``Lean.Parser.Term.binderDefault then
       let defaultVal := modifier[1]
       `(optParam $type $defaultVal)
-    else if kind == `binderTactic then
+    else if kind == ``Lean.Parser.Term.binderTactic then
       let tac := modifier[2]
       let name ← declareTacticSyntax tac
       `(autoParam $type $(mkIdentFrom tac name))
