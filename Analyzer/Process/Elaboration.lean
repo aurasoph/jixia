@@ -144,6 +144,7 @@ def getResult : CommandElabM (Array ElaborationTree) := do
       | .ofErrorNameInfo _ => pure <| .simple "errorName"
       | .ofDocElabInfo _ => pure <| .simple "docElab"
       | .ofDocInfo _ => pure <| .simple "doc"
+      | .ofChoiceResolutionInfo _ => pure <| .simple "choiceResolution"
       pure <| .mk info' (PPSyntaxWithKind.ppWithoutCategory info.stx) <| children.filterMap id |>.toArray
     )
 
