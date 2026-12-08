@@ -83,7 +83,7 @@ elab "impl_process" : term => do
     let action := mkIdent (param ++ name ++ (Name.mkSimple "output"))
     let term := mkIdent plugin.getResult
     return (← `(doSeqItem| if $cond then
-      $action:term (← $term)
+      $action:term (← $term:term)
     ))
   let term ← `(fun $(mkIdent param) => do $body*)
   let type ← `(Options → CommandElabM Unit)

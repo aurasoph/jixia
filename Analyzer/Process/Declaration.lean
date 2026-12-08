@@ -176,7 +176,7 @@ def getConstructorInfo (parentName : Name) (stx : Syntax) : CommandElabM BaseDec
   let scopeInfo ← getScopeInfo
   let mut modifiers ← elabModifiers stx[2]
   if let some leadingDocComment := stx[0].getOptional? then
-    modifiers := { modifiers with docString? := some ⟨leadingDocComment, false⟩ }
+    modifiers := { modifiers with docString? := some leadingDocComment }
   let id := stx[3]
   let name := id.getId
   let name ← getFullname modifiers <| parentName ++ name
@@ -235,7 +235,7 @@ def getDeclarationInfo (stx : Syntax) : CommandElabM DeclarationInfo := do
       decl[1]
     | _ => unreachable!
 
-  let (id, binders, type, value) := ← if isDefLike decl then do
+  let parseDecl : CommandElabM (Syntax × Syntax × Option Syntax × Option Syntax) := if isDefLike decl then do
     let defView ← mkDefView modifiers decl
     return (defView.declId, defView.binders, defView.type?, some defView.value)
   else
@@ -253,6 +253,7 @@ def getDeclarationInfo (stx : Syntax) : CommandElabM DeclarationInfo := do
     | _ => unreachable!
     return (decl[1], binders, type, none)
 
+  let (id, binders, type, value) ← parseDecl
   let name := id[0].getId
   let name ← getFullname modifiers name
   let params ← liftTermElabM <| binders.getArgs.flatMapM toBinderViews
