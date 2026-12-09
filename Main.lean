@@ -84,9 +84,14 @@ def runCommand (p : Parsed) : IO UInt32 := do
   if p.hasFlag "initializer" then unsafe
     enableInitializersExecution
   -- Read Lean `-D` options that were parsed in `main`
-  -- Note: Elab.async=true causes most InfoTree tactic nodes to be missing,
-  -- so we default to false to preserve full tactic data for elaboration analysis.
-  let leanOpts := Elab.async.setIfNotSet (← leanOptsRef.get) false
+  -- Note: Elab.async=true causes most InfoTree tactic nodes to be missing, so the plugins that
+  -- read info trees (elaboration, line) default it to false. The others default it to true,
+  -- as the `lean` cmdline does (`Lean.Elab.runFrontend`), because turning it off can change what
+  -- a file elaborates to: Lean v4.37.0-rc1 rejects `@[csimp] private theorem` under
+  -- `set_option backward.privateInPublic true` when Elab.async=false ("must be public"), as in
+  -- Mathlib's LegendreSymbol/JacobiSymbol.lean. An explicit `-DElab.async=...` always wins.
+  let needsInfoTrees := options.elaboration.isPresent || options.line.isPresent
+  let leanOpts := Elab.async.setIfNotSet (← leanOptsRef.get) !needsInfoTrees
   -- This line runs the file `file` and passes `options` as an argument.
   -- jump to `Analyzer.Process` for how `run` is implemented.
   let (_, state) ← withFile file (initState := fun header messages inputCtx =>
@@ -106,6 +111,13 @@ def runCommand (p : Parsed) : IO UInt32 := do
   let messages := state.commandState.messages
   messages.forM fun message => do
     IO.eprint (← message.toString)
+  -- With Elab.async, a proof is elaborated in a task whose messages (proof errors included) are
+  -- reported in the command state's snapshot tasks, not in its message log. Wait for them.
+  -- `forM` visits only unreported messages, so a linter snapshot that re-logs earlier messages
+  -- as reported does not print them twice.
+  for task in state.commandState.snapshotTasks do
+    task.get.forM fun snap => snap.diagnostics.msgLog.forM fun message => do
+      IO.eprint (← message.toString)
   return 0
 
 def jixiaCommand : Cmd := `[Cli|
