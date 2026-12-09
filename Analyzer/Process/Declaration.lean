@@ -293,8 +293,15 @@ def handleProofWanted (stx : Syntax) : CommandElabM Unit := do
 
 def handleDeclaration (stx : Syntax) : CommandElabM Unit :=
   withEnableInfoTree false do
-    let info ← getDeclarationInfo stx
-    declRef.modify fun a => a.push info
+    -- The analysis must never change what the file elaborates to. If it throws (e.g. a
+    -- declaration a `macro` command generates, whose syntax kind the same command has
+    -- just declared), the error would be logged at the command and Lean's own
+    -- elaborator would never run: the declaration goes missing and the file fails.
+    -- Skip the row instead and fall through to the real elaborator.
+    try
+      let info ← getDeclarationInfo stx
+      declRef.modify fun a => a.push info
+    catch _ => pure ()
     throwUnsupportedSyntax
 
 def onLoad : CommandElabM Unit := do
